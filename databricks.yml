@@ -1,0 +1,77 @@
+# Databricks Asset Bundle for the real-time fraud detection project.
+# Deploy with:  databricks bundle deploy -t dev
+# Run with:     databricks bundle run fraud_pipeline -t dev
+bundle:
+  name: realtime-fraud-detection
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for tables and the registered model.
+    default: main
+  schema:
+    description: Schema under the catalog.
+    default: fraud
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://adb-0000000000000000.0.azuredatabricks.net
+  prod:
+    mode: production
+    workspace:
+      host: https://adb-0000000000000000.0.azuredatabricks.net
+
+resources:
+  jobs:
+    fraud_pipeline:
+      name: "[${bundle.target}] fraud-detection-pipeline"
+      tasks:
+        # 1) Train the model and register it in the MLflow Model Registry (UC).
+        - task_key: train_model
+          notebook_task:
+            notebook_path: ./databricks/notebooks/00_train_register.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+          new_cluster:
+            spark_version: 15.4.x-cpu-ml-scala2.12
+            node_type_id: Standard_DS3_v2
+            num_workers: 2
+
+        # 2) Run the Structured Streaming scorer once the model is registered.
+        - task_key: stream_score
+          depends_on:
+            - task_key: train_model
+          notebook_task:
+            notebook_path: ./databricks/notebooks/01_fraud_streaming.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+          new_cluster:
+            spark_version: 15.4.x-cpu-ml-scala2.12
+            node_type_id: Standard_DS3_v2
+            num_workers: 2
+
+  # Continuous Delta Live Tables alternative for the streaming scorer.
+  pipelines:
+    fraud_dlt:
+      name: "[${bundle.target}] fraud-dlt"
+      catalog: ${var.catalog}
+      target: ${var.schema}
+      continuous: true
+      libraries:
+        - notebook:
+            path: ./databricks/notebooks/01_fraud_streaming.py
+
+  # Low-latency synchronous scoring endpoint.
+  model_serving_endpoints:
+    fraud_detector:
+      name: fraud_detector
+      config:
+        served_entities:
+          - entity_name: ${var.catalog}.${var.schema}.fraud_detector
+            entity_version: "1"
+            workload_size: Small
+            scale_to_zero_enabled: true

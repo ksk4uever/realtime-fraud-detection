@@ -1,0 +1,12 @@
+# Databricks-equivalent streaming path. Requires a JVM (Java 8/11/17).
+# Install on top of requirements.txt only when running streaming_job.py
+# locally or experimenting with the Spark path off-cluster.
+#
+#   pip install -r requirements.txt -r requirements-spark.txt
+#
+# On Databricks these are already provided by the runtime; you do not install
+# them yourself.
+pyspark==3.5.1
+mlflow>=2.9,<3.0
+delta-spark==3.1.0
+pandas>=1.5,<3.0

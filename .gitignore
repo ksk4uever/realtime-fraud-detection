@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Generated artifacts
+data/
+models/
+
+# Spark / MLflow
+mlruns/
+spark-warehouse/
+metastore_db/
+derby.log
+.checkpoints/
+
+# OS
+.DS_Store
